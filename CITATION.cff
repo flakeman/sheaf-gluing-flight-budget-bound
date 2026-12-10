@@ -1,0 +1,8 @@
+cff-version: 1.2.0
+message: "If you use this formalization, please cite it as below."
+title: "An Overlap-Corrected Budget Bound for Glued Flight Regimes (Lean 4)"
+authors:
+  - family-names: "Куланов"
+    given-names: "Владимир"
+repository-code: "https://github.com/flakeman/sheaf-gluing-flight-budget-bound"
+license: "Apache-2.0"
