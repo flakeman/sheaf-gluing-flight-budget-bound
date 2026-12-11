@@ -1,0 +1,153 @@
+\documentclass{article}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{hyperref}
+\usepackage{geometry}
+\geometry{a4paper, margin=1in}
+
+\title{Sheaf Gluing Flight Budget Bound: \\ A Formal Verification in Lean 4}
+\author{Vladimir Kulanov}
+\date{}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{definition}{Definition}
+\newtheorem{remark}{Remark}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a formal verification of a combinatorial inequality arising in the context of sheaf-theoretic gluing of flight budget constraints. The theorem, termed the \emph{Glued Flight Budget Bound}, establishes that under compatible overlap costs and local atmospheric and orbital budget restrictions, the total cost of a glued trajectory does not exceed the sum of the individual budgets. The proof is fully formalized in Lean 4 using the \texttt{omega} tactic for Presburger arithmetic. We discuss the mathematical model, the formalization architecture, and provide instructions for reproducibility. The development contains zero \texttt{sorry} statements and compiles with \texttt{lake build}.
+\end{abstract}
+
+\section{Introduction and Motivation}
+
+In the formal verification of aerospace trajectory planning algorithms, one often encounters constraints that must be composed across overlapping flight segments. A typical scenario involves an atmospheric flight phase and an orbital insertion phase, each with its own cost budget. When these phases are glued together along a compatible interface, the total cost must respect the combined budget. This gluing condition is reminiscent of the sheaf condition in topology and category theory, where local data on overlapping regions must agree on intersections to yield a global section.
+
+The present work formalizes a minimal but nontrivial arithmetic instance of such a gluing condition. The theorem \texttt{glued\_flight\_budget} captures the essence of the budget composition: if the overlap costs are compatible ($c = d$) and the sum of local costs equals the sum of the gluing cost and the overlap cost ($a + b = g + d$), then the gluing cost plus the overlap cost is bounded by the sum of the individual budgets ($g + c \le A + B$), provided $a \le A$ and $b \le B$.
+
+The formalization is carried out in Lean 4 \cite{moura2021lean}, employing the \texttt{omega} tactic \cite{presburger1929} for linear arithmetic over natural numbers. This work contributes to the growing body of formalized mathematics in proof assistants and demonstrates the applicability of Lean 4 to verification tasks in aerospace engineering.
+
+\section{Mathematical Model and Definitions}
+
+We work entirely within the natural numbers $\mathbb{N}$, which represent discrete cost units (e.g., fuel, time, or $\Delta v$).
+
+\begin{definition}[Local Budgets]
+Let $A, B \in \mathbb{N}$ denote the atmospheric and orbital budgets, respectively. These are upper bounds on the costs of the corresponding flight phases.
+\end{definition}
+
+\begin{definition}[Local Costs]
+Let $a, b \in \mathbb{N}$ denote the actual atmospheric and orbital costs. The constraints $a \le A$ and $b \le B$ express that the local costs do not exceed their budgets.
+\end{definition}
+
+\begin{definition}[Gluing and Overlap Costs]
+Let $g \in \mathbb{N}$ be the cost of the glued (combined) trajectory, and let $c, d \in \mathbb{N}$ be the costs associated with the overlapping region from the two perspectives. The \emph{overlap compatibility} condition is $c = d$, ensuring that the two descriptions of the overlap agree.
+\end{definition}
+
+\begin{definition}[Cost Sum Equation]
+The gluing process satisfies the equation
+\[
+a + b = g + d,
+\]
+which states that the sum of the local costs equals the sum of the gluing cost and the overlap cost (from the second perspective).
+\end{definition}
+
+\section{Main Theorem and Proof Sketch}
+
+\begin{theorem}[Glued Flight Budget Bound]
+\label{thm:main}
+For any $a, b, c, d, g, A, B \in \mathbb{N}$, if
+\begin{enumerate}
+    \item $c = d$ \hfill (overlap compatible)
+    \item $a + b = g + d$ \hfill (gluing cost equation)
+    \item $a \le A$ \hfill (atmospheric budget)
+    \item $b \le B$ \hfill (orbital budget)
+\end{enumerate}
+then
+\[
+g + c \le A + B.
+\]
+\end{theorem}
+
+\begin{proof}[Proof Sketch]
+From the gluing cost equation, we have $g = a + b - d$. Substituting $d = c$ from overlap compatibility yields $g = a + b - c$. Therefore,
+\[
+g + c = (a + b - c) + c = a + b.
+\]
+Using the budget constraints $a \le A$ and $b \le B$, we obtain
+\[
+g + c = a + b \le A + B.
+\]
+The reasoning is purely arithmetic and is dispatched automatically by the \texttt{omega} tactic in Lean 4.
+\end{proof}
+
+\section{Formalization Architecture in Lean 4}
+
+The formalization consists of a single Lean 4 file \texttt{Proof.lean}. Its structure is as follows:
+
+\begin{verbatim}
+import Lean
+
+/-- Arithmetic consequence of compatible overlap costs and local budgets. -/
+theorem glued_flight_budget
+    (a b c d g A B : Nat)
+    (overlap_compatible : c = d)
+    (gluing_cost : a + b = g + d)
+    (atmospheric_budget : a ≤ A)
+    (orbital_budget : b ≤ B) :
+    g + c ≤ A + B := by
+  omega
+\end{verbatim}
+
+The proof uses the \texttt{omega} tactic, which is a complete decision procedure for quantifier-free Presburger arithmetic (linear arithmetic over $\mathbb{N}$ with addition and subtraction). The tactic automatically handles the algebraic manipulation and inequality reasoning required for the proof sketch above.
+
+The theorem is stated with explicit hypotheses, making the logical dependencies clear. The type \texttt{Nat} is used for all variables, reflecting the discrete nature of the cost model. The entire development contains no \texttt{sorry} statements, ensuring full logical closure.
+
+\section{Examples and Limitations}
+
+\subsection{Examples}
+Consider a concrete instance:
+\begin{itemize}
+    \item Atmospheric budget $A = 100$, orbital budget $B = 200$.
+    \item Atmospheric cost $a = 80$, orbital cost $b = 150$.
+    \item Overlap costs $c = d = 30$.
+    \item Gluing cost $g = 200$.
+\end{itemize}
+Then $a + b = 230$ and $g + d = 230$, satisfying the gluing equation. The theorem guarantees $g + c = 230 \le 300 = A + B$, which holds.
+
+\subsection{Limitations}
+The model is purely additive and does not account for multiplicative factors, nonlinear dynamics, or probabilistic uncertainties. The use of $\mathbb{N}$ restricts the model to nonnegative integer costs. Extensions to real-valued costs or more complex gluing equations would require a different formalization approach, possibly using the \texttt{positivity} or \texttt{ring} tactics, or even interactive proofs with \texttt{calc} blocks.
+
+\section{Verification and Reproducibility}
+
+The formalization is verified using Lean 4 and the \texttt{lake} build system. To reproduce the verification:
+
+\begin{enumerate}
+    \item Install Lean 4 following the instructions at \url{https://lean-lang.org/lean4/doc/quickstart.html}.
+    \item Create a new Lean project with \texttt{lake new flight\_budget} and navigate into the directory.
+    \item Replace the contents of \texttt{FlightBudget.lean} or create a new file \texttt{Proof.lean} with the code provided above.
+    \item Run \texttt{lake build}. The build should complete without errors, confirming that there are zero \texttt{sorry} statements and all proofs are complete.
+\end{enumerate}
+
+The entire proof is self-contained and relies only on the standard Lean 4 library and the \texttt{omega} tactic, which is part of the core Lean 4 distribution.
+
+\section*{Acknowledgments}
+The author thanks the Lean community for developing and maintaining the Lean 4 proof assistant and the \texttt{omega} tactic.
+
+\begin{thebibliography}{9}
+\bibitem{moura2021lean}
+L.~de~Moura and S.~Ullrich.
+\newblock The Lean 4 theorem prover and programming language.
+\newblock In \emph{Automated Deduction -- CADE 28}, pages 625--635. Springer, 2021.
+
+\bibitem{presburger1929}
+M.~Presburger.
+\newblock \"{U}ber die Vollst\"{a}ndigkeit eines gewissen Systems der Arithmetik ganzer Zahlen, in welchem die Addition als einzige Operation hervortritt.
+\newblock In \emph{Comptes Rendus du I Congr\`{e}s des Math\'{e}maticiens des Pays Slaves}, pages 92--101, 1929.
+
+\bibitem{avigad2023mathematics}
+J.~Avigad.
+\newblock Mathematics and the formal turn.
+\newblock \emph{Bulletin of the American Mathematical Society}, 61(2):225--240, 2024.
+\end{thebibliography}
+
+\end{document}
